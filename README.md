@@ -13,23 +13,28 @@ the Chapel of the Ninth Bell, Saltmarket Arcade, the Tidewheel Mill and
 eight more landmarks across six districts, joined by 18 named routes.
 Deliver 24 parcels on foot, by post bicycle, by hand cart or by tide
 punt — but every delivery raises the tide by 0.28 m. Low roads drown
-first, the causal ledger and vale map show exactly which route the next
-parcel will kill, villagers flee to dry landmarks, and by the last
-parcels the punt is the road. Plan the order, watch the forecast, and
-take the high road home.
+first; the causal ledger forecasts which roads deliveries +1, +2 and
++3 will kill, and each delivery forces a choice: spend 30 coins to
+sandbag the threatened road dry for two more deliveries, or let it
+drown and reroute. Collect a district stamp for each of the six
+districts you deliver into, watch villagers hoist their bundles and
+flee to dry landmarks, and by the last parcels the punt is the road.
+Plan the order, watch the forecast, and take the high road home.
 
 Source is split by job: `game/src/world.js` (landmarks, routes, parcels,
-districts, vehicles), `game/src/tide.js` (the one rule: delivery →
-tide → drowned routes), `game/src/render.js` (isometric pseudo-3D town,
-one sun, long shadows), `game/src/hud.js` (causal ledger, task card,
-vale map), `game/src/audio.js` (synthesised bells and splashes),
+districts, vehicles, scatter), `game/src/tide.js` (the one rule:
+delivery → tide → drowned routes, forecast chain, sandbags),
+`game/src/render.js` (isometric pseudo-3D vale: horizon hills and sea,
+extruded landmarks, causeways, floodwater), `game/src/hud.js` (causal
+ledger, task card, sandbag choice, parchment vale map),
+`game/src/audio.js` (synthesised bells and splashes),
 `game/src/main.js` (courier, vehicles, villagers, delivery loop).
 
 ## Run it
 
 ```sh
 node serve.ts
-# then open http://localhost:8080 — WASD move, E deliver, V vehicle, M map, N night
+# then open http://localhost:8080 — WASD move, E deliver, V vehicle, M map, N night, 1/2 sandbag choice
 ```
 
 ---

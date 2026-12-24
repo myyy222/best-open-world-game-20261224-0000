@@ -1,8 +1,9 @@
 // main.js — LOWTIDE POST: an open-world courier game where your own
 // deliveries flood the world you have to cross. WASD move, E deliver,
-// V swap vehicle (foot/bicycle/cart/punt), M map, N night, Q mute.
+// V swap vehicle (foot/bicycle/cart/punt), M map, N night, Q mute,
+// 1/2 answer the sandbag choice each delivery forces on you.
 import { LANDMARKS, PARCELS, VEHICLES, WORLD_W, WORLD_H, landmark, scatter } from "./world.js";
-import { Tide } from "./tide.js";
+import { Tide, SANDBAG_COST } from "./tide.js";
 import { drawWorld } from "./render.js";
 import { drawHud, drawFullMap } from "./hud.js";
 import { sfx, toggleMute } from "./audio.js";
@@ -17,26 +18,32 @@ const state = {
   tide: new Tide(),
   player: { x: 21, y: 22.5 },
   vehicle: "cart", carrying: true, coins: 0, parcelIdx: 0,
-  npcs: [], scatterItems: scatter(), time: 0, night: false,
+  npcs: [], scatterItems: scatter(), time: 0, night: false, dusk: false,
   moving: false, banner: null, bannerUntil: 0, showMap: false,
+  stamps: new Set(),          // districts you have delivered into (6 to collect)
+  choice: null,               // road name awaiting a sandbag decision, or null
+  surge: 0, surgeX: 21, surgeY: 20,   // tide-surge ring after a delivery
   cam: { ox: W / 2, oy: 60, zoom: 1.12 },
   get parcel() { return PARCELS[this.parcelIdx] || null; },
   get targetId() { return this.parcel ? this.parcel.to : null; },
 };
 const HUES = ["#5d8a7a", "#a0522d", "#455a64", "#7a4a7e", "#2d6a4f", "#8a6d3b"];
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < 24; i++) {
   const l = LANDMARKS[i % LANDMARKS.length];
   state.npcs.push({ x: l.x + (i % 5) - 2, y: l.y + ((i * 3) % 5) - 2, hue: HUES[i % 6], phase: i * 1.7, tx: l.x, ty: l.y });
 }
 
 const keys = {};
 addEventListener("keydown", (e) => {
-  keys[e.key.toLowerCase()] = true;
-  if (e.key.toLowerCase() === "v") cycleVehicle();
-  if (e.key.toLowerCase() === "m") state.showMap = !state.showMap;
-  if (e.key.toLowerCase() === "n") state.night = !state.night;
-  if (e.key.toLowerCase() === "q") toggleMute();
-  if (e.key.toLowerCase() === "e") tryDeliver();
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === "v") cycleVehicle();
+  if (k === "m") state.showMap = !state.showMap;
+  if (k === "n") state.night = !state.night;
+  if (k === "q") toggleMute();
+  if (k === "e") tryDeliver();
+  if (k === "1") answerChoice(true);
+  if (k === "2") answerChoice(false);
 });
 addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 canvas.addEventListener("click", () => tryDeliver());
@@ -47,6 +54,22 @@ function cycleVehicle() {
   sfx.bell();
 }
 
+// the sandbag decision: pay to hold the threatened road, or let it drown
+function answerChoice(pay) {
+  if (!state.choice) return;
+  const road = state.choice;
+  state.choice = null;
+  if (pay && state.coins >= SANDBAG_COST) {
+    state.coins -= SANDBAG_COST;
+    state.tide.sandbag(road);
+    sfx.bell();
+    state.banner = `🧱 ${road} sandbagged — dry for 2 more deliveries`;
+  } else {
+    state.banner = pay ? `Not enough coins — ${road} will drown` : `🌊 ${road} left to the tide`;
+  }
+  state.bannerUntil = state.time + 3;
+}
+
 function tryDeliver() {
   const p = state.parcel; if (!p) return;
   const to = landmark(p.to);
@@ -55,20 +78,30 @@ function tryDeliver() {
     state.bannerUntil = state.time + 2.2; return;
   }
   state.coins += p.pay;
+  state.stamps.add(to.district);
   const before = state.tide.drownedRoutes().length;
   const level = state.tide.deliver();               // THE RULE fires here
   const newly = state.tide.drownedRoutes().length - before;
   state.parcelIdx += 1;
+  state.surge = 1; state.surgeX = to.x; state.surgeY = to.y;
   sfx.deliver(); setTimeout(() => sfx.tideRise(), 250);
   state.banner = newly > 0
     ? `📬 DELIVERED! TIDE +0.28m → ${level.toFixed(2)}m · ${newly} ROAD${newly > 1 ? "S" : ""} DROWNED 🌊`
     : `📬 DELIVERED! TIDE +0.28m → ${level.toFixed(2)}m 🌊`;
   state.bannerUntil = state.time + 3.4;
-  if (!state.parcel) { sfx.win(); state.banner = "🏆 ALL 24 PARCELS DELIVERED — YOU DROWNED THE VALE"; state.bannerUntil = state.time + 8; }
+  // the next parcel threatens a road: force the sandbag choice
+  const threatened = state.tide.forecastNext();
+  state.choice = threatened.length && state.parcel ? threatened[0] : null;
+  if (!state.parcel) {
+    sfx.win(); state.choice = null;
+    state.banner = `🏆 ALL 24 PARCELS DELIVERED · ${state.stamps.size}/6 STAMPS — YOU DROWNED THE VALE`;
+    state.bannerUntil = state.time + 8;
+  }
 }
 
 function step(dt) {
   state.time += dt;
+  if (state.surge > 0) state.surge = Math.max(0, state.surge - dt * 0.55);
   const veh = VEHICLES.find((v) => v.id === state.vehicle);
   let dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
   let dy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
@@ -110,31 +143,42 @@ function frame() {
 
 // ---- deterministic screenshot scenes (real renders of this same code) ----
 function setupShot(name) {
-  if (name === "cover") {           // the delivery that drowns the low road home
-    for (let i = 0; i < 6; i++) state.tide.deliver();
+  if (name === "cover") {           // the delivery that drowns the low road home,
+    for (let i = 0; i < 6; i++) state.tide.deliver();   // sandbag choice on screen
     state.parcelIdx = 6; state.coins = 96; state.vehicle = "cart";
-    state.player = { x: 20.2, y: 19.4 }; state.moving = true; state.time = 2.4;
+    state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill"]);
+    state.player = { x: 18.6, y: 23.4 }; state.moving = true; state.time = 2.4;
+    state.surge = 0.62; state.surgeX = 21; state.surgeY = 20;
     state.banner = "📬 DELIVERED! TIDE +0.28m → 1.83m · LOW ROAD HOME DROWNED 🌊";
-    state.bannerUntil = 99; state.cam.zoom = 1.5;
-  } else if (name === "map") {
+    state.bannerUntil = 99;
+    const threatened = state.tide.forecastNext();
+    state.choice = threatened.length ? threatened[0] : "East Terrace Road";
+    state.cam.zoom = 1.18; state.camShift = [-215, 34]; // courier foreground left
+  } else if (name === "map") {      // the parchment chart, half the roads gone
     for (let i = 0; i < 9; i++) state.tide.deliver();
     state.parcelIdx = 9; state.coins = 141; state.showMap = true; state.time = 1;
-  } else if (name === "punt") {     // high-water crossing by boat at dusk
+    state.tide.sandbag("East Terrace Road");
+    state.player = { x: 24, y: 17 };
+  } else if (name === "punt") {     // dusk crossing: the punt is the road now
     for (let i = 0; i < 13; i++) state.tide.deliver();
-    state.parcelIdx = 13; state.coins = 228; state.vehicle = "punt";
-    state.player = { x: 16, y: 24 }; state.moving = true; state.time = 3.1;
+    state.parcelIdx = 13; state.coins = 228; state.vehicle = "punt"; state.dusk = true;
+    state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces"]);
+    state.player = { x: 9.5, y: 29.5 }; state.moving = true; state.time = 3.1;
     state.banner = "⛵ LOW ROADS GONE — THE PUNT IS THE ROAD NOW";
-    state.bannerUntil = 99; state.cam.zoom = 1.5;
-  } else if (name === "night") {    // bell hill, lamps lit, vale below water
+    state.bannerUntil = 99; state.cam.zoom = 1.22; state.camShift = [-230, 92];
+  } else if (name === "night") {    // bell hill by lamplight, vale below water
     for (let i = 0; i < 16; i++) state.tide.deliver();
     state.parcelIdx = 16; state.coins = 312; state.vehicle = "bike"; state.night = true;
-    state.player = { x: 34.5, y: 10.5 }; state.moving = true; state.time = 4.2;
+    state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces", "Gullspit"]);
+    state.player = { x: 34.5, y: 11.5 }; state.moving = true; state.time = 4.2;
     state.banner = "🔔 HIGH ROAD HOME — STILL DRY AT 4.63m";
-    state.bannerUntil = 99; state.cam.zoom = 1.5;
+    state.bannerUntil = 99; state.cam.zoom = 1.18; state.camShift = [185, 98];
   }
-  // snap camera onto courier for the still
-  state.cam.ox = W / 2 - (state.player.x - state.player.y) * 17 * state.cam.zoom;
-  state.cam.oy = H / 2 + 150 - (state.player.x + state.player.y) * 8.5 * state.cam.zoom;
+  // snap camera near the courier for the still, horizon kept in frame,
+  // courier offset into the foreground instead of under the banner
+  const [shiftX, shiftY] = state.camShift || [0, 0];
+  state.cam.ox = W / 2 + shiftX - (state.player.x - state.player.y) * 17 * state.cam.zoom;
+  state.cam.oy = H / 2 + 152 + shiftY - (state.player.x + state.player.y) * 8.5 * state.cam.zoom;
 }
 
 if (shot) { setupShot(shot); frame(); }

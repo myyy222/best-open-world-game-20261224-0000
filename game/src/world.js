@@ -69,17 +69,28 @@ export const VEHICLES = [
 
 export function landmark(id) { return LANDMARKS.find((l) => l.id === id); }
 
-// deterministic scatter: houses, pines, lamps, crates (seeded, same every run)
+// district label anchors for the vale map (name -> map position)
+export const DISTRICT_LABELS = [
+  ["Bell Hill", 37, 4.6], ["Millrace", 10.5, 11.5], ["Harbour Flats", 23.5, 24.5],
+  ["East Terraces", 38, 26.5], ["South Shore", 17.5, 31.5], ["Gullspit", 6.5, 24.5],
+];
+
+// deterministic scatter: cottages, pines, lamps, rocks, flower beds,
+// crates and moored boats (seeded, same vale every run)
 export function scatter() {
   let s = 20261224;
   const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   const items = [];
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 300; i++) {
     const x = 1 + rnd() * (WORLD_W - 2), y = 1 + rnd() * (WORLD_H - 2);
-    if (LANDMARKS.some((l) => Math.abs(l.x - x) < 2.4 && Math.abs(l.y - y) < 2.4)) continue;
+    if (LANDMARKS.some((l) => Math.abs(l.x - x) < 2.6 && Math.abs(l.y - y) < 2.6)) continue;
     const r = rnd();
-    items.push({ x, y, kind: r < 0.34 ? "house" : r < 0.68 ? "pine" : r < 0.86 ? "lamp" : "crate",
-      h: 0.8 + rnd() * 1.9, hue: ["#e6ccb2", "#ddb892", "#b7b7a4", "#cb997e", "#a5a58d"][i % 5] });
+    const kind = r < 0.26 ? "house" : r < 0.54 ? "pine" : r < 0.66 ? "lamp"
+      : r < 0.76 ? "rock" : r < 0.87 ? "flowers" : r < 0.97 ? "crate" : "boat";
+    items.push({ x, y, kind,
+      h: 0.8 + rnd() * 1.9,
+      hue: ["#e6ccb2", "#ddb892", "#b7b7a4", "#cb997e", "#a5a58d", "#e8d8c8"][i % 6],
+      roof: ["#7a4a35", "#8a4b2a", "#5d6e5a", "#6d4c5e", "#455a64"][i % 5] });
   }
   return items;
 }
