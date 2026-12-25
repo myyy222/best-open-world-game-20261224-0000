@@ -5,14 +5,15 @@
 [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/myyy222/best-open-world-game-20261224-0000/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
 **LOWTIDE POST — every parcel you deliver raises the tide and drowns the
-low road home** · 12 landmarks · 18 routes · 24 parcels · 6 districts ·
-4 ways to travel.
+low road home** · 18 landmarks · 30 routes · 36 parcels · 6 districts ·
+36 villagers · 4 ways to travel.
 
 You are the post courier of a drowned-vale town: Gullspit Lighthouse,
-the Chapel of the Ninth Bell, Saltmarket Arcade, the Tidewheel Mill and
-eight more landmarks across six districts, joined by 18 named routes.
-Deliver 24 parcels on foot, by post bicycle, by hand cart or by tide
-punt — but every delivery raises the tide by 0.28 m. Low roads drown
+the Chapel of the Ninth Bell, Saltmarket Arcade, the Tidewheel Mill,
+the Clocktower of Low Water, the Sunken Tram Depot and twelve more
+landmarks across six districts, joined by 30 named routes.
+Deliver 36 parcels on foot, by post bicycle, by hand cart or by tide
+punt — but every delivery raises the tide by 0.19 m. Low roads drown
 first; the causal ledger forecasts which roads deliveries +1, +2 and
 +3 will kill, and each delivery forces a choice: spend 30 coins to
 sandbag the threatened road dry for two more deliveries, or let it

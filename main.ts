@@ -8,7 +8,7 @@ import { buildDossier, type DossierCaps } from "./vendor/makefun-game.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-console.log("handing in lowtide-post: every parcel delivered raises the tide; 12 landmarks, 18 routes, 24 parcels");
+console.log("handing in lowtide-post: every parcel delivered raises the tide; 18 landmarks, 30 routes, 36 parcels");
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, "game"), join(out, "game"), { recursive: true });

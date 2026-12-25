@@ -3,10 +3,10 @@
 // Sandbagging a road buys it two more deliveries of dry life.
 import { elevationAt, ROUTES, landmark } from "./world.js";
 
-export const TIDE_PER_PARCEL = 0.28;   // metres of tide per delivery
+export const TIDE_PER_PARCEL = 0.19;   // metres of tide per delivery (36 parcels)
 export const TIDE_START = 0.15;
 export const SANDBAG_COST = 30;        // coins to hold one road for 2 deliveries
-export const SANDBAG_LIFT = 0.56;     // metres of protection a sandbag wall adds
+export const SANDBAG_LIFT = 0.38;     // metres of protection a sandbag wall adds
 
 export class Tide {
   constructor() {

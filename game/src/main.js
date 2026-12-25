@@ -28,7 +28,7 @@ const state = {
   get targetId() { return this.parcel ? this.parcel.to : null; },
 };
 const HUES = ["#5d8a7a", "#a0522d", "#455a64", "#7a4a7e", "#2d6a4f", "#8a6d3b"];
-for (let i = 0; i < 24; i++) {
+for (let i = 0; i < 36; i++) {
   const l = LANDMARKS[i % LANDMARKS.length];
   state.npcs.push({ x: l.x + (i % 5) - 2, y: l.y + ((i * 3) % 5) - 2, hue: HUES[i % 6], phase: i * 1.7, tx: l.x, ty: l.y });
 }
@@ -86,15 +86,15 @@ function tryDeliver() {
   state.surge = 1; state.surgeX = to.x; state.surgeY = to.y;
   sfx.deliver(); setTimeout(() => sfx.tideRise(), 250);
   state.banner = newly > 0
-    ? `📬 DELIVERED! TIDE +0.28m → ${level.toFixed(2)}m · ${newly} ROAD${newly > 1 ? "S" : ""} DROWNED 🌊`
-    : `📬 DELIVERED! TIDE +0.28m → ${level.toFixed(2)}m 🌊`;
+    ? `📬 DELIVERED! TIDE +0.19m → ${level.toFixed(2)}m · ${newly} ROAD${newly > 1 ? "S" : ""} DROWNED 🌊`
+    : `📬 DELIVERED! TIDE +0.19m → ${level.toFixed(2)}m 🌊`;
   state.bannerUntil = state.time + 3.4;
   // the next parcel threatens a road: force the sandbag choice
   const threatened = state.tide.forecastNext();
   state.choice = threatened.length && state.parcel ? threatened[0] : null;
   if (!state.parcel) {
     sfx.win(); state.choice = null;
-    state.banner = `🏆 ALL 24 PARCELS DELIVERED · ${state.stamps.size}/6 STAMPS — YOU DROWNED THE VALE`;
+    state.banner = `🏆 ALL 36 PARCELS DELIVERED · ${state.stamps.size}/6 STAMPS — YOU DROWNED THE VALE`;
     state.bannerUntil = state.time + 8;
   }
 }
@@ -143,35 +143,36 @@ function frame() {
 
 // ---- deterministic screenshot scenes (real renders of this same code) ----
 function setupShot(name) {
-  if (name === "cover") {           // the delivery that drowns the low road home,
-    for (let i = 0; i < 6; i++) state.tide.deliver();   // sandbag choice on screen
-    state.parcelIdx = 6; state.coins = 96; state.vehicle = "cart";
-    state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill"]);
-    state.player = { x: 18.6, y: 23.4 }; state.moving = true; state.time = 2.4;
-    state.surge = 0.62; state.surgeX = 21; state.surgeY = 20;
-    state.banner = "📬 DELIVERED! TIDE +0.28m → 1.83m · LOW ROAD HOME DROWNED 🌊";
+  if (name === "cover") {           // town, flood channels and the sandbag
+    for (let i = 0; i < 12; i++) state.tide.deliver();  // choice in one frame
+    state.parcelIdx = 12; state.coins = 164; state.vehicle = "cart";
+    state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "Gullspit"]);
+    state.player = { x: 25.4, y: 22.6 }; state.moving = true; state.time = 2.4;
+    state.surge = 0.62; state.surgeX = 24; state.surgeY = 10;
+    state.banner = "📬 DELIVERED! TIDE +0.19m → 2.43m · LOW ROAD HOME DROWNED 🌊";
     state.bannerUntil = 99;
     const threatened = state.tide.forecastNext();
-    state.choice = threatened.length ? threatened[0] : "East Terrace Road";
-    state.cam.zoom = 1.34; state.camShift = [-250, 10]; // courier big, foreground left
-  } else if (name === "map") {      // the parchment chart, half the roads gone
-    for (let i = 0; i < 9; i++) state.tide.deliver();
-    state.parcelIdx = 9; state.coins = 141; state.showMap = true; state.time = 1;
-    state.tide.sandbag("East Terrace Road");
+    state.choice = threatened.length ? threatened[0] : "Eelgrass Slipway";
+    state.cam.zoom = 1.42; state.camShift = [-215, 6]; // courier big, foreground left
+  } else if (name === "map") {      // the parchment chart, roads going red
+    for (let i = 0; i < 14; i++) state.tide.deliver();
+    state.parcelIdx = 14; state.coins = 198; state.showMap = true; state.time = 1;
+    state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill"]);
+    state.tide.sandbag("Foundry Causeway");
     state.player = { x: 24, y: 17 };
   } else if (name === "punt") {     // dusk crossing: the punt is the road now
-    for (let i = 0; i < 13; i++) state.tide.deliver();
-    state.parcelIdx = 13; state.coins = 228; state.vehicle = "punt"; state.dusk = true;
-    state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces"]);
-    state.player = { x: 9.5, y: 29.5 }; state.moving = true; state.time = 3.1;
-    state.banner = "⛵ LOW ROADS GONE — THE PUNT IS THE ROAD NOW";
+    for (let i = 0; i < 20; i++) state.tide.deliver();
+    state.parcelIdx = 20; state.coins = 286; state.vehicle = "punt"; state.dusk = true;
+    state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces", "Gullspit"]);
+    state.player = { x: 18.5, y: 29.5 }; state.moving = true; state.time = 3.1;
+    state.banner = "⛵ 20 OF 30 ROADS DROWNED — THE PUNT IS THE ROAD NOW";
     state.bannerUntil = 99; state.cam.zoom = 1.5; state.camShift = [-190, 40]; // punt close-up
   } else if (name === "night") {    // bell hill by lamplight, vale below water
-    for (let i = 0; i < 16; i++) state.tide.deliver();
-    state.parcelIdx = 16; state.coins = 312; state.vehicle = "bike"; state.night = true;
+    for (let i = 0; i < 25; i++) state.tide.deliver();
+    state.parcelIdx = 25; state.coins = 352; state.vehicle = "bike"; state.night = true;
     state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces", "Gullspit"]);
     state.player = { x: 34.5, y: 11.5 }; state.moving = true; state.time = 4.2;
-    state.banner = "🔔 HIGH ROAD HOME — STILL DRY AT 4.63m";
+    state.banner = "🔔 HIGH ROAD HOME — STILL DRY AT 4.90m";
     state.bannerUntil = 99; state.cam.zoom = 1.46; state.camShift = [120, 40]; // bicycle close-up
   }
   // snap camera near the courier for the still, horizon kept in frame,

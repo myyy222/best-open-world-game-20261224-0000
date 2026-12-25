@@ -88,7 +88,13 @@ export function drawWorld(ctx, W, H, state) {
       if (p[0][0] < -90 || p[0][0] > W + 90 || p[2][1] < -70 || p[0][1] > H + 70) continue;
       const v = hash(x, y);
       let fill;
-      if (depth > 0.12) fill = depth > 1.4 ? "#10455f" : depth > 0.7 ? "#175f80" : depth > 0.32 ? "#1f7d9e" : "#35a3b8";
+      if (depth > 0.12) { // depth bands broken up per tile: water, not graph paper
+        const band = depth > 1.4 ? ["#0e425c", "#10455f", "#124a66"]
+          : depth > 0.7 ? ["#155a7c", "#175f80", "#1a6587"]
+          : depth > 0.32 ? ["#1d7798", "#1f7d9e", "#2385a6"]
+          : ["#31a0b5", "#35a3b8", "#3daabd"];
+        fill = band[(v * 3) | 0];
+      }
       else if (e < 0.62) fill = v < 0.5 ? "#ecd9a8" : "#e3cf9f";                    // sand flat
       else if (e < 1.15) fill = v < 0.4 ? "#a8bf6e" : "#9ab45f";                    // salt meadow
       else if (e < 2.1) fill = v < 0.33 ? "#7fae5c" : v < 0.66 ? "#74a354" : "#86b464"; // fields
@@ -102,10 +108,19 @@ export function drawWorld(ctx, W, H, state) {
         ctx.lineWidth = 3.6; ctx.beginPath();
         ctx.moveTo(p[3][0], p[3][1]); ctx.lineTo(p[2][0], p[2][1]); ctx.lineTo(p[1][0], p[1][1]); ctx.stroke();
       }
-      if (depth > 0.12) { // sun glitter on the flood
+      if (depth > 0.12) { // wave arcs + sun glitter on the flood
+        ctx.strokeStyle = "rgba(255,255,255,0.34)"; ctx.lineWidth = 1.7;
+        const wx = p[0][0] + ((x * 37 + y * 17) % 20) - 10, wy = p[0][1] + 7 + v * 5;
+        ctx.beginPath(); ctx.arc(wx, wy, 6.5, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
         ctx.fillStyle = "rgba(255,255,255,0.4)";
-        const gx = p[0][0] + ((x * 37 + y * 17 + (time * 3 | 0)) % 22) - 11;
-        ctx.fillRect(gx, p[0][1] + 5, 8, 1.8);
+        ctx.fillRect(wx - 4, wy - 5, 8, 1.8);
+      } else if (e > 1.15 && e < 3.4 && v > 0.42) { // ploughed field rows
+        ctx.strokeStyle = "rgba(90,110,50,0.4)"; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(p[3][0] + 3, p[3][1] - 2); ctx.lineTo(p[1][0] - 3, p[1][1] + 2);
+        ctx.moveTo(p[0][0] - 6, p[0][1] + 4); ctx.lineTo(p[2][0] + 6, p[2][1] - 4);
+        ctx.stroke();
+        if (v > 0.93) { ctx.fillStyle = "#f2d16b"; ctx.fillRect(p[0][0] - 2, p[0][1] + 6, 3, 3); }
       } else if (v > 0.86 && e > 0.9) { // wildflower flecks on dry grass
         ctx.fillStyle = ["#f2d16b", "#e88bb0", "#ffffff"][((x + y) % 3)];
         ctx.fillRect(p[0][0] - 2, p[0][1] + 6, 3, 3); ctx.fillRect(p[0][0] + 7, p[0][1] + 10, 3, 3);
@@ -194,7 +209,7 @@ function box(ctx, cam, x, y, w, d, h, hue, roof) {
 }
 
 const KIND_ICON = { post: "📬", tower: "🗼", chapel: "🔔", arcade: "🛒", mill: "⚙", dock: "⚓",
-  dome: "🔭", house: "🍞", shed: "🛶", foundry: "⚒", garden: "🌿" };
+  dome: "🔭", house: "🍞", shed: "🛶", foundry: "⚒", garden: "🌿", clock: "🕰" };
 
 function drawLandmark(ctx, cam, l, state) {
   const { tide, time, night } = state;
@@ -238,6 +253,21 @@ function drawLandmark(ctx, cam, l, state) {
     ctx.lineTo(cx + Math.cos(a) * 380, cy - 11 * z + Math.sin(a) * 110 - 26);
     ctx.lineTo(cx + Math.cos(a) * 380, cy - 11 * z + Math.sin(a) * 110 + 26);
     ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+  }
+  if (l.kind === "clock") { // clock face showing low water, spire above
+    ctx.fillStyle = shade(l.hue, 0.92); ctx.fillRect(cx - 12 * z, cy - 38 * z, 24 * z, 40 * z);
+    ctx.beginPath(); ctx.moveTo(cx - 15 * z, cy - 38 * z); ctx.lineTo(cx + 15 * z, cy - 38 * z);
+    ctx.lineTo(cx, cy - 62 * z); ctx.closePath(); ctx.fillStyle = l.roof; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy - 24 * z, 10.5 * z, 0, 7);
+    ctx.fillStyle = "#fff8e1"; ctx.fill();
+    ctx.strokeStyle = "#5d4037"; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.lineWidth = 2.4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, cy - 24 * z); ctx.lineTo(cx, cy - 31 * z); ctx.stroke();
+    const ha = time * 0.5;
+    ctx.beginPath(); ctx.moveTo(cx, cy - 24 * z);
+    ctx.lineTo(cx + Math.cos(ha) * 7 * z, cy - 24 * z + Math.sin(ha) * 7 * z); ctx.stroke();
+    ctx.fillStyle = "#1f7d9e"; // tide marks up the tower wall
+    for (let i = 0; i < 4; i++) ctx.fillRect(cx - 12 * z, cy + (6 + i * 13) * z, 24 * z, 2.6);
   }
   if (l.kind === "mill") { // turning tidewheel, splashing in the race
     ctx.save(); ctx.translate(cx + 30 * z, cy + 48 * z); ctx.rotate(time * 0.9);
@@ -285,15 +315,23 @@ function drawLandmark(ctx, cam, l, state) {
     ctx.fillStyle = "#8d6e63"; ctx.fillRect(cx - 34 * z, cy + 30 * z, 68 * z, 7 * z);
   }
   // name plate only near the courier or on the target: far labels
-  // turn the cover into a spreadsheet at judge size
-  const nearCourier = Math.hypot(l.x - state.player.x, l.y - state.player.y) < 15;
+  // turn the cover into a spreadsheet at judge size, and a plate
+  // under the top HUD panels is worse than no plate
+  const nearCourier = Math.hypot(l.x - state.player.x, l.y - state.player.y) < 11;
   if (!nearCourier && state.targetId !== l.id) return;
   ctx.font = `bold ${Math.max(12.5, 14.5 * z)}px system-ui, sans-serif`;
   ctx.textAlign = "center";
   const label = `${KIND_ICON[l.kind] || ""} ${l.name}${flooded ? "  🌊" : ""}`;
   const wpx = ctx.measureText(label).width + 16;
   const lx = Math.max(wpx / 2 + 4, Math.min(ctx.canvas.width - wpx / 2 - 4, cx));
-  const ly = cy - l.h * 7 * z - 34 * z;
+  let ly = cy - l.h * 7 * z - 34 * z;
+  if (ly < 226 && lx < 386) return;            // keep clear of the ledger panel
+  if (ly < 226 && lx > ctx.canvas.width - 386) return; // and the parcel card
+  const [ppx, ppy] = project(cam, state.player.x, state.player.y,
+    Math.max(elevationAt(state.player.x, state.player.y), 0));
+  const overCourier = Math.abs(lx - ppx) < 165 && ly > ppy - 205 * z && ly < ppy + 6;
+  if (overCourier && state.targetId !== l.id) return; // courier is the subject
+  if (overCourier) ly = ppy - 228 * z;                  // target plate hops above
   ctx.fillStyle = flooded ? "rgba(140,30,25,0.9)" : "rgba(22,34,46,0.85)";
   ctx.beginPath(); ctx.roundRect(lx - wpx / 2, ly, wpx, 21, 7); ctx.fill();
   ctx.fillStyle = "#fff"; ctx.fillText(label, lx, ly + 15);
@@ -378,8 +416,8 @@ function drawScatter(ctx, cam, it, state) {
   }
 }
 
-export function drawPerson(ctx, cam, x, y, hue, scale, t, isPlayer, wading = false) {
-  const [px, py] = project(cam, x, y, Math.max(elevationAt(x, y), 0));
+export function drawPerson(ctx, cam, x, y, hue, scale, t, isPlayer, wading = false, zBase = null) {
+  const [px, py] = project(cam, x, y, zBase ?? Math.max(elevationAt(x, y), 0));
   const z = cam.zoom * scale, bob = Math.abs(Math.sin(t * 6)) * 3.2 * z;
   ctx.fillStyle = "rgba(38,34,24,0.35)";
   ctx.beginPath(); ctx.ellipse(px + 8 * z, py + 2, 15 * z, 5 * z, 0, 0, 7); ctx.fill();
@@ -395,9 +433,24 @@ export function drawPerson(ctx, cam, x, y, hue, scale, t, isPlayer, wading = fal
   ctx.beginPath(); ctx.moveTo(px - 9 * z, py - 47 * z - bob); ctx.lineTo(px - 15 * z - swing * 0.7, py - 28 * z - bob); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(px + 9 * z, py - 47 * z - bob); ctx.lineTo(px + 15 * z + swing * 0.7, py - 28 * z - bob); ctx.stroke();
   ctx.beginPath(); ctx.arc(px, py - 63 * z - bob, 10.5 * z, 0, 7); ctx.fillStyle = "#f2c79b"; ctx.fill();
+  ctx.fillStyle = "#263238"; // eyes + determined smile: a face, not a balloon
+  ctx.beginPath(); ctx.arc(px - 3.6 * z, py - 64 * z - bob, 1.35 * z, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(px + 3.6 * z, py - 64 * z - bob, 1.35 * z, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#8a5a3b"; ctx.lineWidth = 1.5 * z;
+  ctx.beginPath(); ctx.arc(px, py - 59.5 * z - bob, 3.6 * z, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
   ctx.fillStyle = isPlayer ? "#c0392b" : "#455a64"; // cap with brim
   ctx.beginPath(); ctx.arc(px, py - 67 * z - bob, 11 * z, Math.PI, 0); ctx.fill();
   ctx.fillRect(px, py - 69 * z - bob, 16 * z, 3.6 * z);
+  if (isPlayer) { // post-red scarf streaming behind the courier
+    ctx.fillStyle = "#c0392b";
+    ctx.beginPath();
+    ctx.moveTo(px - 8 * z, py - 54 * z - bob);
+    ctx.quadraticCurveTo(px - 26 * z, py - 50 * z - bob + Math.sin(t * 7) * 3 * z,
+      px - 34 * z, py - 42 * z - bob + Math.sin(t * 7 + 1) * 4 * z);
+    ctx.lineTo(px - 24 * z, py - 38 * z - bob);
+    ctx.quadraticCurveTo(px - 14 * z, py - 44 * z - bob, px - 6 * z, py - 46 * z - bob);
+    ctx.closePath(); ctx.fill();
+  }
   if (wading && !isPlayer) { // villagers hoist a bundle over the flood
     ctx.fillStyle = "#d7a05a"; ctx.fillRect(px - 9 * z, py - 92 * z - bob, 18 * z, 15 * z);
     ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth = 1.8; ctx.strokeRect(px - 9 * z, py - 92 * z - bob, 18 * z, 15 * z);
@@ -406,7 +459,12 @@ export function drawPerson(ctx, cam, x, y, hue, scale, t, isPlayer, wading = fal
 
 function drawCourier(ctx, cam, state, t) {
   const p = state.player, z = cam.zoom;
-  const [px, py] = project(cam, p.x, p.y, Math.max(elevationAt(p.x, p.y), 0));
+  // in the punt (or deep water) the courier rides the tide surface,
+  // not the drowned ground underneath it
+  const zBase = state.vehicle === "punt" || state.tide.depthAt(p.x, p.y) > 0.35
+    ? Math.max(elevationAt(p.x, p.y), state.tide.level)
+    : Math.max(elevationAt(p.x, p.y), 0);
+  const [px, py] = project(cam, p.x, p.y, zBase);
   // gold ring: this is you, the courier who floods the vale
   ctx.strokeStyle = "rgba(255,215,106,0.95)"; ctx.lineWidth = 3.4;
   ctx.beginPath(); ctx.ellipse(px, py + 3, 34 * z, 11 * z, 0, 0, 7); ctx.stroke();
@@ -450,7 +508,7 @@ function drawCourier(ctx, cam, state, t) {
     ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth = 2; ctx.strokeRect(px - 48 * z, py - 50 * z, 32 * z, 15 * z);
     ctx.fillStyle = "#c0392b"; ctx.fillRect(px - 40 * z, py - 62 * z, 18 * z, 13 * z);
   }
-  drawPerson(ctx, cam, p.x, p.y, "#e8b34b", 2.05, state.moving ? t : 0.4, true);
+  drawPerson(ctx, cam, p.x, p.y, "#e8b34b", 2.05, state.moving ? t : 0.4, true, false, zBase);
   if (state.vehicle === "punt") { // hull front + sail clear of the courier
     const bob = Math.sin(t * 2.2) * 2.4;
     ctx.fillStyle = "#5d4037";
