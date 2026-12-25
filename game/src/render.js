@@ -98,8 +98,8 @@ export function drawWorld(ctx, W, H, state) {
       poly(ctx, p, fill);
       // foam lace where floodwater meets dry land
       if (depth > 0.12 && depth < 0.42) {
-        ctx.strokeStyle = `rgba(255,255,255,${0.5 + Math.sin(time * 2.4 + x + y) * 0.25})`;
-        ctx.lineWidth = 2.4; ctx.beginPath();
+        ctx.strokeStyle = `rgba(255,255,255,${0.75 + Math.sin(time * 2.4 + x + y) * 0.25})`;
+        ctx.lineWidth = 3.6; ctx.beginPath();
         ctx.moveTo(p[3][0], p[3][1]); ctx.lineTo(p[2][0], p[2][1]); ctx.lineTo(p[1][0], p[1][1]); ctx.stroke();
       }
       if (depth > 0.12) { // sun glitter on the flood
@@ -284,8 +284,11 @@ function drawLandmark(ctx, cam, l, state) {
     }
     ctx.fillStyle = "#8d6e63"; ctx.fillRect(cx - 34 * z, cy + 30 * z, 68 * z, 7 * z);
   }
-  // name plate (clamped on-screen) + flood badge
-  ctx.font = `bold ${Math.max(11.5, 13.5 * z)}px system-ui, sans-serif`;
+  // name plate only near the courier or on the target: far labels
+  // turn the cover into a spreadsheet at judge size
+  const nearCourier = Math.hypot(l.x - state.player.x, l.y - state.player.y) < 15;
+  if (!nearCourier && state.targetId !== l.id) return;
+  ctx.font = `bold ${Math.max(12.5, 14.5 * z)}px system-ui, sans-serif`;
   ctx.textAlign = "center";
   const label = `${KIND_ICON[l.kind] || ""} ${l.name}${flooded ? "  🌊" : ""}`;
   const wpx = ctx.measureText(label).width + 16;
@@ -447,7 +450,7 @@ function drawCourier(ctx, cam, state, t) {
     ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth = 2; ctx.strokeRect(px - 48 * z, py - 50 * z, 32 * z, 15 * z);
     ctx.fillStyle = "#c0392b"; ctx.fillRect(px - 40 * z, py - 62 * z, 18 * z, 13 * z);
   }
-  drawPerson(ctx, cam, p.x, p.y, "#e8b34b", 1.7, state.moving ? t : 0.4, true);
+  drawPerson(ctx, cam, p.x, p.y, "#e8b34b", 2.05, state.moving ? t : 0.4, true);
   if (state.vehicle === "punt") { // hull front + sail clear of the courier
     const bob = Math.sin(t * 2.2) * 2.4;
     ctx.fillStyle = "#5d4037";

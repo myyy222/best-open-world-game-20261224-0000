@@ -153,7 +153,7 @@ function setupShot(name) {
     state.bannerUntil = 99;
     const threatened = state.tide.forecastNext();
     state.choice = threatened.length ? threatened[0] : "East Terrace Road";
-    state.cam.zoom = 1.18; state.camShift = [-215, 34]; // courier foreground left
+    state.cam.zoom = 1.34; state.camShift = [-250, 10]; // courier big, foreground left
   } else if (name === "map") {      // the parchment chart, half the roads gone
     for (let i = 0; i < 9; i++) state.tide.deliver();
     state.parcelIdx = 9; state.coins = 141; state.showMap = true; state.time = 1;
@@ -165,14 +165,14 @@ function setupShot(name) {
     state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces"]);
     state.player = { x: 9.5, y: 29.5 }; state.moving = true; state.time = 3.1;
     state.banner = "⛵ LOW ROADS GONE — THE PUNT IS THE ROAD NOW";
-    state.bannerUntil = 99; state.cam.zoom = 1.22; state.camShift = [-230, 92];
+    state.bannerUntil = 99; state.cam.zoom = 1.5; state.camShift = [-190, 40]; // punt close-up
   } else if (name === "night") {    // bell hill by lamplight, vale below water
     for (let i = 0; i < 16; i++) state.tide.deliver();
     state.parcelIdx = 16; state.coins = 312; state.vehicle = "bike"; state.night = true;
     state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces", "Gullspit"]);
     state.player = { x: 34.5, y: 11.5 }; state.moving = true; state.time = 4.2;
     state.banner = "🔔 HIGH ROAD HOME — STILL DRY AT 4.63m";
-    state.bannerUntil = 99; state.cam.zoom = 1.18; state.camShift = [185, 98];
+    state.bannerUntil = 99; state.cam.zoom = 1.46; state.camShift = [120, 40]; // bicycle close-up
   }
   // snap camera near the courier for the still, horizon kept in frame,
   // courier offset into the foreground instead of under the banner

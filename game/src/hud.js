@@ -13,79 +13,54 @@ function panel(ctx, x, y, w, h, fill = "rgba(16,28,40,0.88)") {
 
 export function drawHud(ctx, W, H, state) {
   const { tide, parcel, coins, vehicle, banner } = state;
-  // mechanism banner across the top — readable in 3 seconds
-  panel(ctx, 22, 13, W - 44, 56, "rgba(122,32,24,0.93)");
+  // v3 subtraction: one mechanism banner, one 4-line causal ledger,
+  // one small task card. The world, not the HUD, fills the frame.
+  panel(ctx, 22, 12, W - 44, 50, "rgba(122,32,24,0.93)");
   ctx.textAlign = "center"; ctx.fillStyle = "#fff";
-  ctx.font = "bold 24px system-ui, sans-serif";
-  ctx.fillText("🌊 " + MECHANISM, W / 2, 51);
+  ctx.font = "bold 23px system-ui, sans-serif";
+  ctx.fillText(MECHANISM, W / 2, 45);
 
-  // left: causal ledger with the forecast chain and district stamps
-  panel(ctx, 15, 82, 398, 272);
-  ctx.textAlign = "left"; ctx.fillStyle = "#ffd76a";
-  ctx.font = "bold 20px system-ui"; ctx.fillText("📬 LOWTIDE POST — causal ledger", 31, 112);
-  ctx.fillStyle = "#fff"; ctx.font = "17px system-ui";
   const drowned = tide.drownedRoutes().length;
+  panel(ctx, 15, 74, 372, 168);
+  ctx.textAlign = "left"; ctx.fillStyle = "#ffd76a";
+  ctx.font = "bold 20px system-ui"; ctx.fillText("LOWTIDE POST", 31, 104);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 19px system-ui";
   const lines = [
-    `Parcels delivered: ${tide.delivered} / ${PARCELS.length}   (+${TIDE_PER_PARCEL}m tide each)`,
-    `Tide level: ${tide.level.toFixed(2)} m  ▲ rising with every delivery`,
-    `Routes drowned: ${drowned} / ${ROUTES.length}  (low roads first)`,
-    `Low road home: ${tide.homeRouteDry() ? "DRY ✓" : "DROWNED ✗ — high road!"}`,
-    `Coins: ${coins}   Vehicle: ${VEHICLES.find(v => v.id === vehicle).icon} ${VEHICLES.find(v => v.id === vehicle).name}`,
+    `Delivered ${tide.delivered}/${PARCELS.length}  ->  tide ${tide.level.toFixed(2)}m`,
+    `Routes drowned ${drowned}/${ROUTES.length}`,
+    `Low road home: ${tide.homeRouteDry() ? "DRY" : "DROWNED - high road!"}`,
+    `Coins ${coins} · ${VEHICLES.find(v => v.id === vehicle).name}`,
   ];
-  lines.forEach((s, i) => ctx.fillText(s, 31, 141 + i * 26));
-  // tide gauge with road-height ticks
-  ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fillRect(31, 268, 366, 11);
-  ctx.fillStyle = "#29b6f6"; ctx.fillRect(31, 268, 366 * Math.min(1, tide.level / 5), 11);
-  ctx.fillStyle = "rgba(255,255,255,0.65)"; ctx.font = "11px system-ui";
-  for (let m = 1; m <= 4; m++) ctx.fillText(m + "m", 27 + 366 * m / 5, 294);
-  // forecast chain: what deliveries +1 +2 +3 will kill
-  ctx.font = "bold 14.5px system-ui"; ctx.fillStyle = "#ffcc9e";
-  const chain = tide.forecastChain(3);
-  const chainText = chain.map((names, i) =>
-    `+${i + 1}: ${names.length ? names[0].replace(/ Road| Causeway| Track| Lane| Cut| Walk| Path| Trail| Stair| Climb| Steps| Alley| Towpath| Boardwalk/, "") + (names.length > 1 ? ` +${names.length - 1}` : "") : "—"}`).join("   ");
-  ctx.fillText("⏳ Next drownings  " + chainText, 31, 316);
-  // district stamps collected by delivering there
-  ctx.font = "15.5px system-ui"; ctx.fillStyle = "#cfe3ee";
-  const stamps = [...state.stamps].map((d) => "✉" + d.split(" ")[0]).join("  ");
-  ctx.fillText(`District stamps ${state.stamps.size}/6: ${stamps || "deliver to collect"}`, 31, 340);
+  lines.forEach((s, i) => ctx.fillText(s, 31, 136 + i * 27));
 
-  // right: current task card
-  panel(ctx, W - 366, 82, 351, 164);
-  ctx.fillStyle = "#ffd76a"; ctx.font = "bold 20px system-ui";
-  ctx.fillText(parcel ? "🎯 CURRENT PARCEL" : "🎯 ALL PARCELS DELIVERED", W - 348, 112);
-  ctx.fillStyle = "#fff"; ctx.font = "17.5px system-ui";
+  panel(ctx, W - 337, 74, 322, 118);
+  ctx.fillStyle = "#ffd76a"; ctx.font = "bold 19px system-ui";
+  ctx.fillText(parcel ? "CURRENT PARCEL" : "ALL DELIVERED", W - 321, 103);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 18px system-ui";
   if (parcel) {
     const to = landmark(parcel.to);
-    ctx.fillText(`${parcel.goods} for ${parcel.sender}`, W - 348, 143);
-    ctx.fillText(`→ ${to.name} (${to.district})`, W - 348, 172);
-    ctx.fillText(`Pay ${parcel.pay} coins · tide +${TIDE_PER_PARCEL}m on delivery`, W - 348, 201);
+    ctx.fillText(`-> ${to.name}`, W - 321, 133);
     const next = tide.forecastNext();
     ctx.fillStyle = next.length ? "#ff9e80" : "#a5d6a7";
-    const warn = next.length ? `⚠ Next delivery drowns ${next[0]}` : "Next delivery drowns no road — yet";
-    let wfs = 16; ctx.font = `bold ${wfs}px system-ui`;
-    while (ctx.measureText(warn).width > 322 && wfs > 11) { wfs -= 0.5; ctx.font = `bold ${wfs}px system-ui`; }
-    ctx.fillText(warn, W - 348, 230);
+    ctx.fillText(next.length ? `Next delivery drowns a road` : `Next: tide +${TIDE_PER_PARCEL}m`, W - 321, 163);
   } else {
-    ctx.fillText("The whole vale is under water.", W - 348, 143);
-    ctx.fillText("You did that, one parcel at a time.", W - 348, 172);
+    ctx.fillText("You drowned the vale,", W - 321, 133);
+    ctx.fillText("one parcel at a time.", W - 321, 163);
   }
 
-  drawMinimap(ctx, W - 228, H - 272, 213, 196, state);
+  panel(ctx, 15, H - 48, W - 30, 35, "rgba(16,28,40,0.8)");
+  ctx.fillStyle = "#ffe9b0"; ctx.font = "bold 17px system-ui"; ctx.textAlign = "center";
+  ctx.fillText("12 landmarks · 18 routes · 24 parcels · 6 districts · foot / bicycle / cart / punt", W / 2, H - 25);
 
-  // bottom strip: volume + controls
-  panel(ctx, 15, H - 50, W - 30, 37, "rgba(16,28,40,0.8)");
-  ctx.fillStyle = "#ffe9b0"; ctx.font = "bold 16px system-ui"; ctx.textAlign = "center";
-  ctx.fillText("12 landmarks · 18 routes · 24 parcels · 6 districts · 4 ways to travel (foot / bicycle / cart / punt)   —   WASD move · E deliver · V vehicle · M map · N night", W / 2, H - 26);
-
-  if (banner) { // delivery moment splash
+  if (banner && !state.choice) {
     ctx.textAlign = "center";
-    let bfs = 35; ctx.font = `bold ${bfs}px system-ui`;
-    while (ctx.measureText(banner).width > W - 130 && bfs > 20) { bfs -= 2; ctx.font = `bold ${bfs}px system-ui`; }
+    let bfs = 32; ctx.font = `bold ${bfs}px system-ui`;
+    while (ctx.measureText(banner).width > W - 160 && bfs > 20) { bfs -= 2; ctx.font = `bold ${bfs}px system-ui`; }
     ctx.fillStyle = "rgba(10,42,64,0.88)";
-    const wpx = ctx.measureText(banner).width + 58;
-    ctx.beginPath(); ctx.roundRect(W / 2 - wpx / 2, 364, wpx, 66, 15); ctx.fill();
+    const wpx = ctx.measureText(banner).width + 52;
+    ctx.beginPath(); ctx.roundRect(W / 2 - wpx / 2, H - 142, wpx, 58, 15); ctx.fill();
     ctx.strokeStyle = "rgba(140,220,255,0.7)"; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = "#ffd76a"; ctx.fillText(banner, W / 2, 364 + 46);
+    ctx.fillStyle = "#ffd76a"; ctx.fillText(banner, W / 2, H - 103);
   }
 
   if (state.choice) drawSandbagChoice(ctx, W, H, state);
@@ -94,16 +69,16 @@ export function drawHud(ctx, W, H, state) {
 // the decision every delivery forces: pay to hold a road, or watch it drown
 function drawSandbagChoice(ctx, W, H, state) {
   const road = state.choice;
-  const w = 620, h = 118, x = W / 2 - w / 2, y = H - 196;
+  const w = 600, h = 104, x = W / 2 - w / 2, y = H - 168;
   panel(ctx, x, y, w, h, "rgba(46,32,18,0.94)");
   ctx.textAlign = "center";
   ctx.fillStyle = "#ffd76a"; ctx.font = "bold 21px system-ui";
-  ctx.fillText(`🧱 The next parcel drowns ${road}. Hold it?`, W / 2, y + 34);
+  ctx.fillText(`The next parcel drowns ${road}. Hold it?`, W / 2, y + 32);
   ctx.font = "bold 18px system-ui";
   ctx.fillStyle = state.coins >= SANDBAG_COST ? "#a5d6a7" : "#8a8a8a";
-  ctx.fillText(`[1] Sandbag it — ${SANDBAG_COST} coins, dry for 2 more deliveries`, W / 2, y + 68);
+  ctx.fillText(`[1] Sandbag it — ${SANDBAG_COST} coins, dry for 2 more deliveries`, W / 2, y + 62);
   ctx.fillStyle = "#ff9e80";
-  ctx.fillText("[2] Let it drown — take the high road / the punt", W / 2, y + 98);
+  ctx.fillText("[2] Let it drown — take the high road / the punt", W / 2, y + 90);
 }
 
 // smooth parchment-style map that matches the world: same elevation
