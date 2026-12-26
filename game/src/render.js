@@ -2,6 +2,7 @@
 // hills and open sea, extruded landmarks with pitched roofs and long
 // shadows, stone causeways, foam-edged floodwater, one big courier.
 import { WORLD_W, WORLD_H, LANDMARKS, ROUTES, elevationAt, landmark } from "./world.js";
+import { LOST_LETTERS, TIDE_SHARDS } from "./quests.js";
 
 const TW = 34, TH = 17, ZH = 13; // tile w/h, height scale
 export function project(cam, x, y, z = 0) {
@@ -134,6 +135,14 @@ export function drawWorld(ctx, W, H, state) {
   const objs = [];
   for (const it of scatterItems) objs.push({ x: it.x, y: it.y, draw: () => drawScatter(ctx, cam, it, state) });
   for (const l of LANDMARKS) objs.push({ x: l.x, y: l.y, draw: () => drawLandmark(ctx, cam, l, state) });
+  for (const s of TIDE_SHARDS) { // glowing sea-glass, gone once drowned
+    if (state.shards.has(s.id) || tide.depthAt(s.x, s.y) > 0.12) continue;
+    objs.push({ x: s.x, y: s.y, draw: () => drawShard(ctx, cam, s, state) });
+  }
+  for (const l of LOST_LETTERS) { // gold envelopes bobbing at landmarks
+    if (state.letters.has(l.id)) continue;
+    objs.push({ x: l.x, y: l.y, draw: () => drawLetter(ctx, cam, l, state) });
+  }
   for (const n of npcs) objs.push({ x: n.x, y: n.y, draw: () => drawPerson(ctx, cam, n.x, n.y, n.hue, 0.66, time + n.phase, false, tide.isFlooded(n.x, n.y)) });
   objs.push({ x: player.x, y: player.y, draw: () => drawCourier(ctx, cam, state, time) });
   objs.sort((a, b) => (a.x + a.y) - (b.x + b.y)).forEach((o) => o.draw());
@@ -147,10 +156,71 @@ export function drawWorld(ctx, W, H, state) {
     ctx.strokeStyle = `rgba(255,255,255,${state.surge * 0.6})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(px, py, r * 0.72, r * 0.3, 0, 0, 7); ctx.stroke();
   }
+  if (state.time < state.stormUntil) drawRain(ctx, W, H, state);
   if (night) { // gentle vignette so lamps and windows carry the night
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.95);
     vg.addColorStop(0, "rgba(6,12,24,0)"); vg.addColorStop(1, "rgba(6,12,24,0.42)");
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  }
+}
+
+// a tide shard: cyan sea-glass diamond with a halo, pulsing as the
+// water nears — rescue it dry or the next deliveries take it
+function drawShard(ctx, cam, s, state) {
+  const z = cam.zoom, t = state.time;
+  const [px, py] = project(cam, s.x, s.y, Math.max(elevationAt(s.x, s.y), 0));
+  const pulse = 0.75 + Math.sin(t * 3.4 + s.id * 1.7) * 0.25;
+  const glow = ctx.createRadialGradient(px, py - 14 * z, 2, px, py - 14 * z, 30 * z);
+  glow.addColorStop(0, `rgba(110,235,255,${0.55 * pulse})`);
+  glow.addColorStop(1, "rgba(110,235,255,0)");
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px, py - 14 * z, 30 * z, 0, 7); ctx.fill();
+  ctx.fillStyle = "#b8f4ff";
+  ctx.beginPath();
+  ctx.moveTo(px, py - 30 * z); ctx.lineTo(px + 10 * z, py - 14 * z);
+  ctx.lineTo(px, py + 1 * z); ctx.lineTo(px - 10 * z, py - 14 * z);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#1f7d9e"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(px, py - 30 * z); ctx.lineTo(px + 5 * z, py - 14 * z); ctx.lineTo(px, py - 14 * z);
+  ctx.closePath(); ctx.fill();
+}
+
+// a lost letter: gold envelope bobbing over its hiding place (F)
+function drawLetter(ctx, cam, l, state) {
+  const z = cam.zoom, t = state.time;
+  const [px, py] = project(cam, l.x, l.y, Math.max(elevationAt(l.x, l.y), 0));
+  const bob = Math.sin(t * 2.6 + l.id * 2.1) * 4 * z;
+  const glow = ctx.createRadialGradient(px, py - 34 * z + bob, 2, px, py - 34 * z + bob, 32 * z);
+  glow.addColorStop(0, "rgba(255,215,106,0.6)"); glow.addColorStop(1, "rgba(255,215,106,0)");
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px, py - 34 * z + bob, 32 * z, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ffd76a";
+  ctx.beginPath(); ctx.roundRect(px - 17 * z, py - 46 * z + bob, 34 * z, 24 * z, 4 * z); ctx.fill();
+  ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.roundRect(px - 17 * z, py - 46 * z + bob, 34 * z, 24 * z, 4 * z); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(px - 17 * z, py - 46 * z + bob); ctx.lineTo(px, py - 31 * z + bob);
+  ctx.lineTo(px + 17 * z, py - 46 * z + bob); ctx.stroke();
+  ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(px, py - 33 * z + bob, 4.4 * z, 0, 7); ctx.fill();
+}
+
+// the eighth-delivery squall: slanted rain over the whole vale
+function drawRain(ctx, W, H, state) {
+  const t = state.time;
+  ctx.fillStyle = "rgba(24,44,70,0.28)"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(190,225,250,0.65)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let i = 0; i < 170; i++) {
+    const x = ((hash(i, 53) * 1.2 + t * 0.55) % 1.15) * W - W * 0.08;
+    const y = ((hash(i, 59) + t * 1.15) % 1) * H;
+    ctx.moveTo(x, y); ctx.lineTo(x - 9, y + 26);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.5)"; // rain rings on the flood
+  for (let i = 0; i < 40; i++) {
+    const x = hash(i, 61) * W, y = H * 0.45 + hash(i, 67) * H * 0.5;
+    const r = 3 + ((t * 2 + hash(i, 71)) % 1) * 9;
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.36, 0, 0, 7); ctx.stroke();
   }
 }
 

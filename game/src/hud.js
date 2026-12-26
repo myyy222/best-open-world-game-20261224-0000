@@ -3,6 +3,7 @@
 // the sandbag choice each delivery forces on you. Plus the vale map.
 import { LANDMARKS, ROUTES, PARCELS, VEHICLES, DISTRICT_LABELS, landmark, elevationAt } from "./world.js";
 import { TIDE_PER_PARCEL, SANDBAG_COST } from "./tide.js";
+import { LOST_LETTERS, TIDE_SHARDS } from "./quests.js";
 
 export const MECHANISM = "EVERY PARCEL YOU DELIVER RAISES THE TIDE AND DROWNS THE LOW ROAD HOME";
 
@@ -21,7 +22,9 @@ export function drawHud(ctx, W, H, state) {
   ctx.fillText(MECHANISM, W / 2, 45);
 
   const drowned = tide.drownedRoutes().length;
-  panel(ctx, 15, 74, 356, 146);
+  const shardsLeft = TIDE_SHARDS.filter((s) => !state.shards.has(s.id)
+    && tide.depthAt(s.x, s.y) <= 0.12).length;
+  panel(ctx, 15, 74, 356, 170);
   ctx.textAlign = "left"; ctx.fillStyle = "#ffd76a";
   ctx.font = "bold 20px system-ui"; ctx.fillText("LOWTIDE POST", 31, 103);
   ctx.fillStyle = "#fff"; ctx.font = "bold 18px system-ui";
@@ -30,10 +33,11 @@ export function drawHud(ctx, W, H, state) {
     `Routes drowned ${drowned}/${ROUTES.length}`,
     `Low road home: ${tide.homeRouteDry() ? "DRY" : "DROWNED!"}`,
     `Coins ${coins} · ${VEHICLES.find(v => v.id === vehicle).name}`,
+    `✉ Letters ${state.letters.size}/12 · ◆ shards ${state.shards.size}/24 · ${shardsLeft} dry`,
   ];
   lines.forEach((s, i) => ctx.fillText(s, 31, 132 + i * 24));
 
-  panel(ctx, W - 372, 74, 357, 146);
+  panel(ctx, W - 372, 74, 357, 170);
   ctx.fillStyle = "#ffd76a"; ctx.font = "bold 19px system-ui";
   ctx.fillText(parcel ? "CURRENT PARCEL" : "ALL DELIVERED", W - 356, 103);
   ctx.fillStyle = "#fff"; ctx.font = "bold 18px system-ui";
@@ -51,6 +55,11 @@ export function drawHud(ctx, W, H, state) {
     ctx.fillStyle = "#ffe9b0"; ctx.font = "bold 15px system-ui";
     const later = chain.slice(1).map((c, i) => c.length ? `+${i + 2} ${c[0]}` : null).filter(Boolean);
     ctx.fillText(later.length ? `Then: ${later.join("  ·  ")}` : "Forecast: high roads hold", W - 356, 207);
+    ctx.fillStyle = state.time < state.stormUntil ? "#9fd8ff" : "#cfe3ee";
+    ctx.font = "bold 15px system-ui";
+    ctx.fillText(state.time < state.stormUntil
+      ? "🌧 Squall! Headwind — the punt rides it out"
+      : `District stamps ${state.stamps.size}/6 · squall every 8th delivery`, W - 356, 231);
   } else {
     ctx.fillText("You drowned the vale,", W - 356, 132);
     ctx.fillText("one parcel at a time.", W - 356, 157);
@@ -58,7 +67,7 @@ export function drawHud(ctx, W, H, state) {
 
   panel(ctx, 15, H - 48, W - 30, 35, "rgba(16,28,40,0.8)");
   ctx.fillStyle = "#ffe9b0"; ctx.font = "bold 17px system-ui"; ctx.textAlign = "center";
-  ctx.fillText("18 landmarks · 30 routes · 36 parcels · 6 districts · 36 villagers · foot / bicycle / cart / punt", W / 2, H - 25);
+  ctx.fillText("18 landmarks · 30 routes · 36 parcels · 12 lost letters · 24 tide shards · 6 districts · foot / bicycle / cart / punt", W / 2, H - 25);
 
   if (banner && !state.choice) {
     ctx.textAlign = "center";
@@ -170,6 +179,18 @@ function drawValeMap(ctx, x, y, w, h, state, detailed) {
       ctx.fillStyle = "#fff"; ctx.fillText(label, lx, sy(l.y) + 29);
     }
   }
+  if (detailed) { // lost letters still hidden, shards still dry
+    ctx.font = "15px system-ui"; ctx.textAlign = "center";
+    for (const l of LOST_LETTERS) {
+      if (state.letters.has(l.id)) continue;
+      ctx.fillText("✉", sx(l.x), sy(l.y) - 14);
+    }
+    ctx.fillStyle = "#7fe7ff"; ctx.font = "bold 14px system-ui";
+    for (const s of TIDE_SHARDS) {
+      if (state.shards.has(s.id) || state.tide.depthAt(s.x, s.y) > 0.12) continue;
+      ctx.fillText("◆", sx(s.x), sy(s.y) + 5);
+    }
+  }
   // you, the courier
   ctx.fillStyle = "#e53935"; ctx.font = `bold ${detailed ? 24 : 16}px system-ui`; ctx.textAlign = "center";
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
@@ -227,18 +248,20 @@ export function drawFullMap(ctx, W, H, state) {
   ctx.fillText(`${state.tide.drownedRoutes().length}/${ROUTES.length} routes drowned`, 36, 174);
   ctx.fillText(`Low road home: ${state.tide.homeRouteDry() ? "DRY ✓" : "DROWNED ✗"}`, 36, 196);
   ctx.fillText(`District stamps: ${state.stamps.size}/6`, 36, 218);
+  ctx.fillText(`✉ Lost letters: ${state.letters.size}/12`, 36, 240);
+  ctx.fillText(`◆ Tide shards rescued: ${state.shards.size}/24`, 36, 262);
   // tide gauge
-  ctx.fillStyle = "rgba(90,70,40,0.3)"; ctx.fillRect(36, 230, 228, 12);
-  ctx.fillStyle = "#1f7d9e"; ctx.fillRect(36, 230, 228 * Math.min(1, state.tide.level / 7), 12);
+  ctx.fillStyle = "rgba(90,70,40,0.3)"; ctx.fillRect(36, 272, 228, 12);
+  ctx.fillStyle = "#1f7d9e"; ctx.fillRect(36, 272, 228 * Math.min(1, state.tide.level / 7), 12);
   ctx.fillStyle = "#4a3418"; ctx.font = "bold 17px Georgia, serif";
-  ctx.fillText("30 ROUTES", 36, 272);
+  ctx.fillText("30 ROUTES", 36, 308);
   ctx.font = "11.5px system-ui";
   ROUTES.forEach((r, i) => {
     const drowned = state.tide.routeFlooded(r);
     const held = state.tide.isSandbagged(r.name);
     ctx.fillStyle = drowned ? "#b03028" : held ? "#8a6d1f" : "#2e5a34";
     const col = i < 15 ? 0 : 1, row = i % 15;
-    ctx.fillText(`${drowned ? "🌊" : held ? "🧱" : "✓"} ${r.name}`, 36 + col * 128, 296 + row * 24);
+    ctx.fillText(`${drowned ? "🌊" : held ? "🧱" : "✓"} ${r.name}`, 36 + col * 128, 332 + row * 23);
   });
   ctx.textAlign = "center"; ctx.fillStyle = "#4a3418"; ctx.font = "italic 17px Georgia, serif";
   ctx.fillText("Gold ring = parcel target · M to close the chart and ride", W / 2, H - 38);

@@ -1,9 +1,11 @@
 // main.js — LOWTIDE POST: an open-world courier game where your own
 // deliveries flood the world you have to cross. WASD move, E deliver,
-// V swap vehicle (foot/bicycle/cart/punt), M map, N night, Q mute,
-// 1/2 answer the sandbag choice each delivery forces on you.
+// F recover a lost letter, V swap vehicle (foot/bicycle/cart/punt),
+// M map, N night, Q mute, 1/2 answer the sandbag choice each
+// delivery forces on you. Walk over tide shards before they drown.
 import { LANDMARKS, PARCELS, VEHICLES, WORLD_W, WORLD_H, landmark, scatter } from "./world.js";
 import { Tide, SANDBAG_COST } from "./tide.js";
+import { LOST_LETTERS, TIDE_SHARDS, LETTER_PAY, SHARD_PAY, STORM_SECONDS, stormDue } from "./quests.js";
 import { drawWorld } from "./render.js";
 import { drawHud, drawFullMap } from "./hud.js";
 import { sfx, toggleMute } from "./audio.js";
@@ -21,6 +23,9 @@ const state = {
   npcs: [], scatterItems: scatter(), time: 0, night: false, dusk: false,
   moving: false, banner: null, bannerUntil: 0, showMap: false,
   stamps: new Set(),          // districts you have delivered into (6 to collect)
+  letters: new Set(),         // lost letters recovered (12 hidden at landmarks)
+  shards: new Set(),          // tide shards rescued before the water took them (24)
+  stormUntil: 0,              // rain squall after every eighth delivery
   choice: null,               // road name awaiting a sandbag decision, or null
   surge: 0, surgeX: 21, surgeY: 20,   // tide-surge ring after a delivery
   cam: { ox: W / 2, oy: 60, zoom: 1.12 },
@@ -42,6 +47,7 @@ addEventListener("keydown", (e) => {
   if (k === "n") state.night = !state.night;
   if (k === "q") toggleMute();
   if (k === "e") tryDeliver();
+  if (k === "f") tryLetter();
   if (k === "1") answerChoice(true);
   if (k === "2") answerChoice(false);
 });
@@ -70,6 +76,21 @@ function answerChoice(pay) {
   state.bannerUntil = state.time + 3;
 }
 
+// recover a lost letter hidden at a landmark: one line of the vale
+function tryLetter() {
+  const letter = LOST_LETTERS.find((l) => !state.letters.has(l.id)
+    && Math.hypot(state.player.x - l.x, state.player.y - l.y) < 2.8);
+  if (!letter) {
+    state.banner = "✉ No lost letter here — gold envelopes mark the twelve";
+    state.bannerUntil = state.time + 2.2; return;
+  }
+  state.letters.add(letter.id);
+  state.coins += LETTER_PAY;
+  sfx.bell();
+  state.banner = `✉ ${letter.title} (${state.letters.size}/12) — “${letter.line}”`;
+  state.bannerUntil = state.time + 5;
+}
+
 function tryDeliver() {
   const p = state.parcel; if (!p) return;
   const to = landmark(p.to);
@@ -83,6 +104,7 @@ function tryDeliver() {
   const level = state.tide.deliver();               // THE RULE fires here
   const newly = state.tide.drownedRoutes().length - before;
   state.parcelIdx += 1;
+  if (stormDue(state.tide.delivered)) state.stormUntil = state.time + STORM_SECONDS;
   state.surge = 1; state.surgeX = to.x; state.surgeY = to.y;
   sfx.deliver(); setTimeout(() => sfx.tideRise(), 250);
   state.banner = newly > 0
@@ -110,13 +132,26 @@ function step(dt) {
   const len = Math.hypot(wx, wy) || 1;
   state.moving = !!(dx || dy);
   if (state.moving) {
-    const nx = state.player.x + (wx / len) * veh.speed * dt;
-    const ny = state.player.y + (wy / len) * veh.speed * dt;
+    // storm headwind: bicycle and cart labour, the punt rides it out
+    const storm = state.time < state.stormUntil;
+    const speed = veh.speed * (storm && veh.id !== "punt" ? 0.62 : 1);
+    const nx = state.player.x + (wx / len) * speed * dt;
+    const ny = state.player.y + (wy / len) * speed * dt;
     const depth = state.tide.depthAt(nx, ny);
     if (depth <= veh.water) { state.player.x = nx; state.player.y = ny; if (depth > 0.1 && Math.random() < 0.1) sfx.splash(); }
     else if (Math.random() < 0.05) { sfx.blocked(); state.banner = `🌊 Too deep for the ${veh.name} — press V for the punt`; state.bannerUntil = state.time + 2; }
     state.player.x = Math.max(1, Math.min(WORLD_W - 1, state.player.x));
     state.player.y = Math.max(1, Math.min(WORLD_H - 1, state.player.y));
+  }
+  // tide shards: rescue one by crossing it dry; once the water is
+  // over a shard it is gone for good — your deliveries set the clock
+  for (const s of TIDE_SHARDS) {
+    if (state.shards.has(s.id) || state.tide.depthAt(s.x, s.y) > 0.12) continue;
+    if (Math.hypot(state.player.x - s.x, state.player.y - s.y) < 1.1) {
+      state.shards.add(s.id); state.coins += SHARD_PAY; sfx.bell();
+      state.banner = `◆ Tide shard rescued (${state.shards.size}/24) — the next parcel drowns more`;
+      state.bannerUntil = state.time + 2.6;
+    }
   }
   for (const n of state.npcs) { // villagers wander between landmarks, fleeing floods
     if (Math.hypot(n.tx - n.x, n.ty - n.y) < 0.4 || state.tide.isFlooded(n.x, n.y)) {
@@ -146,6 +181,7 @@ function setupShot(name) {
   if (name === "cover") {           // town, flood channels and the sandbag
     for (let i = 0; i < 12; i++) state.tide.deliver();  // choice in one frame
     state.parcelIdx = 12; state.coins = 164; state.vehicle = "cart";
+    state.letters = new Set([0, 1, 2, 3, 4, 5, 6]); state.shards = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "Gullspit"]);
     state.player = { x: 25.4, y: 22.6 }; state.moving = true; state.time = 2.4;
     state.surge = 0.62; state.surgeX = 24; state.surgeY = 10;
@@ -157,12 +193,14 @@ function setupShot(name) {
   } else if (name === "map") {      // the parchment chart, roads going red
     for (let i = 0; i < 14; i++) state.tide.deliver();
     state.parcelIdx = 14; state.coins = 198; state.showMap = true; state.time = 1;
+    state.letters = new Set([0, 1, 2, 3, 4, 5, 6, 7]); state.shards = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill"]);
     state.tide.sandbag("Foundry Causeway");
     state.player = { x: 24, y: 17 };
   } else if (name === "punt") {     // dusk crossing: the punt is the road now
     for (let i = 0; i < 20; i++) state.tide.deliver();
     state.parcelIdx = 20; state.coins = 286; state.vehicle = "punt"; state.dusk = true;
+    state.letters = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]); state.shards = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
     state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces", "Gullspit"]);
     state.player = { x: 18.5, y: 29.5 }; state.moving = true; state.time = 3.1;
     state.banner = "⛵ 20 OF 30 ROADS DROWNED — THE PUNT IS THE ROAD NOW";
@@ -170,6 +208,8 @@ function setupShot(name) {
   } else if (name === "night") {    // bell hill by lamplight, vale below water
     for (let i = 0; i < 25; i++) state.tide.deliver();
     state.parcelIdx = 25; state.coins = 352; state.vehicle = "bike"; state.night = true;
+    state.stormUntil = 99; // the eighth-delivery squall, by lamplight
+    state.letters = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); state.shards = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
     state.stamps = new Set(["Harbour Flats", "Millrace", "South Shore", "Bell Hill", "East Terraces", "Gullspit"]);
     state.player = { x: 34.5, y: 11.5 }; state.moving = true; state.time = 4.2;
     state.banner = "🔔 HIGH ROAD HOME — STILL DRY AT 4.90m";
@@ -182,7 +222,7 @@ function setupShot(name) {
   state.cam.oy = H / 2 + 152 + shiftY - (state.player.x + state.player.y) * 8.5 * state.cam.zoom;
 }
 
-if (shot) { setupShot(shot); frame(); }
+if (shot) { document.getElementById("hint").style.display = "none"; setupShot(shot); frame(); }
 else {
   let last = performance.now();
   const loop = (now) => { step(Math.min(0.05, (now - last) / 1000)); last = now; frame(); requestAnimationFrame(loop); };
